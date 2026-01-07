@@ -648,3 +648,101 @@ with onto:
     manual_booking_1.start_time = 14
     manual_booking_1.end_time = 16
     manual_booking_1.day_of_week = "Friday"
+    manual_booking_1.is_priority = False
+    manual_booking_1.booking_status = "confirmed"
+    manual_booking_1.duration = 2
+    
+    # Booking 2: Exame (maior prioridade) - CONFLITO INTENCIONAL
+    manual_booking_2 = onto.RoomBooking("manual_conflict_booking_2")
+    manual_booking_2.has_activity = conflict_exam_1
+    manual_booking_2.booked_by = prof_ricardo
+    manual_booking_2.allocated_room = room_small_1  # MESMA SALA
+    manual_booking_2.start_time = 15  # SOBREPOSICAO 15-17 vs 14-16
+    manual_booking_2.end_time = 17
+    manual_booking_2.day_of_week = "Friday"  # MESMO DIA
+    manual_booking_2.is_priority = False
+    manual_booking_2.booking_status = "confirmed"
+    manual_booking_2.duration = 2
+
+print("[DEBUG] Conflito criado artificialmente:")
+print(f"[DEBUG]   Booking 1 (Aula): {manual_booking_1.name}")
+print(f"[DEBUG]     Friday 14:00-16:00, Sala: {room_small_1.name}")
+print(f"[DEBUG]   Booking 2 (Exame): {manual_booking_2.name}")
+print(f"[DEBUG]     Friday 15:00-17:00, Sala: {room_small_1.name}")
+print(f"[DEBUG]   >>> Sobreposicao intencional!")
+
+# Detectar conflito
+print("\n--- Detectando conflito ---")
+conflicts_detected = conflict_agent.detect_all_conflicts()
+
+if conflicts_detected:
+    print(f"[DEBUG] Conflito detectado com sucesso!")
+    
+    # Resolver o primeiro conflito
+    b1, b2 = conflicts_detected[0]
+    print(f"\n--- Resolvendo conflito entre {b1.name} e {b2.name} ---")
+    
+    winner = conflict_agent.resolve_detected_conflict(b1, b2)
+    
+    print(f"\n[RESULTADO CENARIO 10]")
+    print(f"  Conflito resolvido!")
+    print(f"  - Booking mantida: {winner.name}")
+    print(f"  - Tipo: {'EXAME' if isinstance(winner.has_activity, onto.Exam) else 'AULA'}")
+    
+    # Verificar se foi o exame que ganhou
+    if isinstance(winner.has_activity, onto.Exam):
+        print(f"  SUCESSO: Exame manteve prioridade sobre aula")
+    else:
+        print(f"  ERRO: Aula manteve prioridade (esperava exame)")
+else:
+    print("[ERRO] Conflito nao foi detectado!")
+
+# ============================================================================
+# RESUMO FINAL
+# ============================================================================
+
+print("\n" + "="*70)
+print("RESUMO FINAL DO SISTEMA")
+print("="*70)
+
+all_bookings = list(onto.RoomBooking.instances())
+confirmed = [b for b in all_bookings if hasattr(b, 'booking_status') and b.booking_status == "confirmed"]
+cancelled = [b for b in all_bookings if hasattr(b, 'booking_status') and b.booking_status == "cancelled"]
+
+print(f"\nEstatisticas Globais:")
+print(f"  Total de salas: {len(list(onto.Room.instances()))}")
+print(f"  Total de professores: {len(list(onto.Teacher.instances()))}")
+print(f"  Total de atividades: {len(list(onto.Activity.instances()))}")
+print(f"    - Aulas: {len(list(onto.Lecture.instances()))}")
+print(f"    - Exames: {len(list(onto.Exam.instances()))}")
+
+print(f"\n  Total de bookings: {len(all_bookings)}")
+print(f"    - Confirmadas: {len(confirmed)}")
+print(f"    - Canceladas: {len(cancelled)}")
+
+# Estatisticas dos agentes
+print("\nEstatisticas por Agente:")
+print("  Agente 1 (BookingAgent):")
+stats_agent1 = booking_agent.get_booking_statistics()
+for key, value in stats_agent1.items():
+    print(f"    - {key}: {value}")
+
+print("\n  Agente 2 (ConflictResolutionAgent):")
+stats_agent2 = conflict_agent.get_conflict_statistics()
+for key, value in stats_agent2.items():
+    print(f"    - {key}: {value}")
+
+print(f"\n[DEBUG] Bookings confirmadas finais:")
+for i, b in enumerate(confirmed[:10], 1):  # Mostrar ate 10
+    activity = b.has_activity.name if hasattr(b, 'has_activity') else '?'
+    activity_type = 'EXAME' if isinstance(b.has_activity, onto.Exam) else 'AULA'
+    room = b.allocated_room.name if hasattr(b, 'allocated_room') else '?'
+    time_info = f"{b.day_of_week} {b.start_time}:00-{b.end_time}:00" if hasattr(b, 'start_time') else '?'
+    print(f"[DEBUG]   {i}. {b.name}")
+    print(f"[DEBUG]      Tipo: {activity_type} | Atividade: {activity}")
+    print(f"[DEBUG]      Sala: {room} | Horario: {time_info}")
+
+print("\n" + "="*70)
+print("TESTE COMPLETO FINALIZADO")
+print(f"Fim: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+print("="*70 + "\n")
