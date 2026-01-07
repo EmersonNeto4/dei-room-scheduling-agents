@@ -75,10 +75,6 @@ with onto:
         domain = [RoomBooking, Activity]
         range = [int]
 
-    class is_priority(DataProperty, FunctionalProperty):
-        domain = [RoomBooking]
-        range = [bool]
-    
     class booking_status(DataProperty, FunctionalProperty):
         domain = [RoomBooking]
         range = [str]  # "pending", "confirmed", "rejected", "cancelled"
@@ -123,7 +119,7 @@ with onto:
         domain = [Student]
         range = [Course]
 
-    class for_course(ObjectProperty):
+    class for_course(ObjectProperty, FunctionalProperty):
         domain = [Activity]
         range = [Course]
     
@@ -138,17 +134,17 @@ with onto:
     # 1. LargeRoom: Salas com capacidade >= 50
     # FOL: LargeRoom(x) ↔ Room(x) ∧ has_capacity(x, c) ∧ c ≥ 50
     class LargeRoom(Room):
-        equivalent_to = [Room & has_capacity.min(50)]
+        equivalent_to = [Room & has_capacity.some(ConstrainedDatatype(int, min_inclusive=50))]
     
     # 2. SmallRoom: Salas com capacidade < 20
     # FOL: SmallRoom(x) ↔ Room(x) ∧ has_capacity(x, c) ∧ c < 20
     class SmallRoom(Room):
-        equivalent_to = [Room & has_capacity.max(19)]
+        equivalent_to = [Room & has_capacity.some(ConstrainedDatatype(int, max_exclusive=20))]
 
     # 3. MediumRoom: Salas com capacidade entre 20 e 49
     # FOL: MediumRoom(x) ↔ Room(x) ∧ has_capacity(x, c) ∧ 20 ≤ c < 50
     class MediumRoom(Room):
-        equivalent_to = [Room & has_capacity.min(20) & has_capacity.max(49)]
+        equivalent_to = [Room & has_capacity.some(ConstrainedDatatype(int, min_inclusive=20, max_exclusive=50))]
 
     # 4. MultimediaRoom: Salas que possuem algum Projetor
     # FOL: MultimediaRoom(x) ↔ Room(x) ∧ ∃e (has_equipment(x, e) ∧ Projector(e))

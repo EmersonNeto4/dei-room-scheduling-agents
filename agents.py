@@ -1,7 +1,3 @@
-# agents.py
-from owlready2 import *
-from typing import List, Optional, Tuple
-
 from owlready2 import *
 from typing import List, Optional, Tuple
 
@@ -87,8 +83,7 @@ class BookingAgent(BaseAgent):
         print("[BookingAgent] Agente iniciado")
     
     def process_booking_request(self, activity: Thing, person: Thing, 
-                                start: int, end: int, day: str, 
-                                is_priority: bool = False) -> Optional[Thing]:
+                                start: int, end: int, day: str) -> Optional[Thing]:
         """
         Processa um pedido de reserva (workflow completo)
         
@@ -108,7 +103,6 @@ class BookingAgent(BaseAgent):
         print(f"  Tipo: {'EXAME' if isinstance(activity, self.onto.Exam) else 'AULA'}")
         print(f"  Solicitante: {person.name} ({'Professor' if isinstance(person, self.onto.Teacher) else 'Estudante'})")
         print(f"  Horario: {day} {start}:00 - {end}:00")
-        print(f"  Prioridade explicita: {is_priority}")
         
         # PASSO 1: VALIDACAO - Apenas professores podem reservar aulas e exames
         if not isinstance(person, self.onto.Teacher):
@@ -123,13 +117,13 @@ class BookingAgent(BaseAgent):
         print(f"\n  Requisitos:")
         print(f"     Capacidade: {required_capacity} pessoas")
         if required_equipment:
-            print(f"     Equipamento: {[eq.name for eq in required_equipment]}")
+            print(f"     Equipamento necessário: {[eq.name for eq in required_equipment]}")
         
         # PASSO 3: Encontrar salas adequadas
         suitable_rooms = self._find_suitable_rooms(required_capacity, required_equipment)
         
         if not suitable_rooms:
-            print(f"\n  PEDIDO REJEITADO: Nenhuma sala adequada encontrada!")
+            print(f"\n  ERRO: Nenhuma sala atende aos requisitos")
             return None
         
         print(f"\n  Encontradas {len(suitable_rooms)} salas adequadas: {[r.name for r in suitable_rooms]}")
@@ -140,7 +134,7 @@ class BookingAgent(BaseAgent):
         if available_room:
             # Sala disponivel - alocar diretamente
             print(f"\n  Sala disponivel encontrada: {available_room.name}")
-            booking = self._create_booking(activity, person, available_room, start, end, day, is_priority)
+            booking = self._create_booking(activity, person, available_room, start, end, day)
             print(f"\n  PEDIDO APROVADO: Reserva criada {booking.name}")
             return booking
         
@@ -148,7 +142,12 @@ class BookingAgent(BaseAgent):
         print(f"\n  Nenhuma sala disponivel no horario solicitado")
         print(f"  Verificando se pode substituir por prioridade...")
         
-        result = self._try_priority_substitution(activity, person, suitable_rooms, start, end, day, is_priority)
+        result = self._try_priority_substitution(activity, person, suitable_rooms, start, end, day)
+
+        if result:
+            print(f"[RESULTADO] PEDIDO APROVADO - Por substituicao de prioridade")
+        else:
+            print(f"[RESULTADO] PEDIDO REJEITADO - Sem salas disponiveis e sem prioridade")
         
         return result
     
@@ -164,7 +163,7 @@ class BookingAgent(BaseAgent):
     
     def _try_priority_substitution(self, activity: Thing, person: Thing, 
                                    suitable_rooms: List[Thing], start: int, 
-                                   end: int, day: str, is_priority: bool) -> Optional[Thing]:
+                                   end: int, day: str) -> Optional[Thing]:
         """
         Tenta alocar substituindo uma reserva de MENOR prioridade
         
@@ -184,7 +183,7 @@ class BookingAgent(BaseAgent):
             can_substitute_all = True
             
             for existing in conflicting:
-                if not self._has_higher_priority(activity, person, is_priority, existing):
+                if not self._has_higher_priority(activity, person, existing):
                     can_substitute_all = False
                     break
             
@@ -197,7 +196,7 @@ class BookingAgent(BaseAgent):
                     self._cancel_booking(existing, "Substituida por reserva de maior prioridade")
                 
                 # Criar a nova
-                booking = self._create_booking(activity, person, room, start, end, day, is_priority)
+                booking = self._create_booking(activity, person, room, start, end, day)
                 print(f"\n  PEDIDO APROVADO (por prioridade): Reserva criada {booking.name}")
                 return booking
             else:
@@ -229,15 +228,14 @@ class BookingAgent(BaseAgent):
         return conflicts
     
     def _has_higher_priority(self, new_activity: Thing, new_person: Thing, 
-                            new_is_priority: bool, existing_booking: Thing) -> bool:
+                        existing_booking: Thing) -> bool: 
         """
         Verifica se a NOVA reserva tem prioridade sobre a EXISTENTE
         
         Regras de Prioridade (maior -> menor):
         1. Exam > Lecture
-        2. is_priority = True > False
-        3. Teacher > Student
-        4. FIFO (mais antiga ganha) - mas aqui a existente sempre ganha em empate
+        2. Teacher > Student
+        3. FIFO (mais antiga ganha) - mas aqui a existente sempre ganha em empate
         
         Returns:
             True se nova tem MAIOR prioridade
@@ -246,7 +244,7 @@ class BookingAgent(BaseAgent):
         
         existing_activity = existing_booking.has_activity if hasattr(existing_booking, 'has_activity') else None
         existing_person = existing_booking.booked_by if hasattr(existing_booking, 'booked_by') else None
-        existing_is_priority = existing_booking.is_priority if hasattr(existing_booking, 'is_priority') else False
+        # REMOVER: existing_is_priority = ...
         
         # REGRA 1: Exam vs Lecture
         new_is_exam = isinstance(new_activity, self.onto.Exam)
@@ -259,13 +257,20 @@ class BookingAgent(BaseAgent):
             print(f"        -> EXAM existente mantem prioridade")
             return False
         
-        # REGRA 2: is_priority flag
-        if new_is_priority and not existing_is_priority:
-            print(f"        -> Priority flag da prioridade a nova")
+        # REGRA 2: Teacher vs Student
+        new_is_teacher = isinstance(new_person, self.onto.Teacher)
+        existing_is_teacher = isinstance(existing_person, self.onto.Teacher) if existing_person else False
+        
+        if new_is_teacher and not existing_is_teacher:
+            print(f"        -> Professor tem prioridade sobre estudante")
             return True
-        elif existing_is_priority and not new_is_priority:
-            print(f"        -> Priority flag mantem existente")
+        elif existing_is_teacher and not new_is_teacher:
+            print(f"        -> Professor existente mantem prioridade")
             return False
+        
+        # REGRA 3 (era 4): FIFO
+        print(f"        -> Mesma prioridade: existente mantem (FIFO)")
+        return False
         
         # REGRA 3: Teacher vs Student
         new_is_teacher = isinstance(new_person, self.onto.Teacher)
@@ -283,7 +288,7 @@ class BookingAgent(BaseAgent):
         return False
     
     def _create_booking(self, activity: Thing, person: Thing, room: Thing,
-                       start: int, end: int, day: str, is_priority: bool) -> Thing:
+                       start: int, end: int, day: str) -> Thing:
         """
         Cria uma nova reserva CONFIRMADA na ontologia
         """
@@ -297,7 +302,6 @@ class BookingAgent(BaseAgent):
         booking.start_time = start
         booking.end_time = end
         booking.day_of_week = day
-        booking.is_priority = is_priority
         booking.booking_status = "confirmed"  # Ja confirmado!
         booking.duration = end - start
         
@@ -445,9 +449,8 @@ class ConflictResolutionAgent(BaseAgent):
         
         Mesmas regras do Agente 1:
         1. Exam > Lecture
-        2. is_priority = True > False
-        3. Teacher > Student
-        4. FIFO (mais antiga)
+        2. Teacher > Student
+        3. FIFO (mais antiga)
         """
         
         # Extrair informacoes
@@ -456,9 +459,6 @@ class ConflictResolutionAgent(BaseAgent):
         
         person1 = b1.booked_by if hasattr(b1, 'booked_by') else None
         person2 = b2.booked_by if hasattr(b2, 'booked_by') else None
-        
-        prio1 = b1.is_priority if hasattr(b1, 'is_priority') else False
-        prio2 = b2.is_priority if hasattr(b2, 'is_priority') else False
         
         # REGRA 1: Exam vs Lecture
         is_exam1 = isinstance(act1, self.onto.Exam) if act1 else False
@@ -469,13 +469,7 @@ class ConflictResolutionAgent(BaseAgent):
         elif is_exam2 and not is_exam1:
             return False
         
-        # REGRA 2: is_priority flag
-        if prio1 and not prio2:
-            return True
-        elif prio2 and not prio1:
-            return False
-        
-        # REGRA 3: Teacher vs Student
+        # REGRA 2 (era 3): Teacher vs Student
         is_teacher1 = isinstance(person1, self.onto.Teacher) if person1 else False
         is_teacher2 = isinstance(person2, self.onto.Teacher) if person2 else False
         
@@ -484,9 +478,8 @@ class ConflictResolutionAgent(BaseAgent):
         elif is_teacher2 and not is_teacher1:
             return False
         
-        # REGRA 4: FIFO - manter a primeira booking por convencao
-        # (idealmente usariamos timestamps de criacao)
-        return True  # b1 (primeira) mantem-se
+        # REGRA 3 (era 4): FIFO
+        return True
     
     def handle_room_unavailability(self, room: Thing, start: int, end: int, 
                                    day: str, reason: str = "Manutencao") -> dict:
