@@ -2,7 +2,73 @@
 from owlready2 import *
 from typing import List, Optional, Tuple
 
-class BookingAgent:
+from owlready2 import *
+from typing import List, Optional, Tuple
+
+class BaseAgent:
+    """
+    Classe base com métodos comuns a todos os agentes
+    
+    Métodos partilhados:
+    - Procura de salas adequadas
+    - Verificação de disponibilidade
+    - Verificação de sobreposição temporal
+    """
+    
+    def __init__(self, ontology):
+        self.onto = ontology
+    
+    def _find_suitable_rooms(self, capacity: int, required_equipment: List) -> List[Thing]:
+        """
+        Encontra salas que atendem aos requisitos de capacidade e equipamento
+        """
+        suitable = []
+        
+        for room in self.onto.Room.instances():
+            # Verificar capacidade
+            if not hasattr(room, 'has_capacity') or room.has_capacity < capacity:
+                continue
+            
+            # Verificar equipamento
+            if required_equipment:
+                room_equipment = set(room.has_equipment) if hasattr(room, 'has_equipment') else set()
+                required_set = set(required_equipment)
+                
+                if not required_set.issubset(room_equipment):
+                    continue
+            
+            suitable.append(room)
+        
+        # Ordenar por capacidade (otimizar uso)
+        suitable.sort(key=lambda r: r.has_capacity if hasattr(r, 'has_capacity') else 999)
+        
+        return suitable
+    
+    def _is_room_available(self, room: Thing, start: int, end: int, day: str) -> bool:
+        """
+        Verifica se uma sala está disponível no horário especificado
+        """
+        confirmed_bookings = [b for b in self.onto.RoomBooking.instances()
+                             if hasattr(b, 'booking_status') and b.booking_status == "confirmed"
+                             and hasattr(b, 'allocated_room') and b.allocated_room == room]
+        
+        for booking in confirmed_bookings:
+            if hasattr(booking, 'day_of_week') and booking.day_of_week != day:
+                continue
+            
+            if hasattr(booking, 'start_time') and hasattr(booking, 'end_time'):
+                if self._time_overlap(start, end, booking.start_time, booking.end_time):
+                    return False
+        
+        return True
+    
+    def _time_overlap(self, start1: int, end1: int, start2: int, end2: int) -> bool:
+        """
+        Verifica se dois intervalos de tempo se sobrepõem
+        """
+        return start1 < end2 and start2 < end1
+
+class BookingAgent(BaseAgent):
     """
     Agente 1: Gestao Normal de Bookings (Operacao do Dia-a-Dia)
     
@@ -17,7 +83,7 @@ class BookingAgent:
     """
     
     def __init__(self, ontology):
-        self.onto = ontology
+        super().__init__(ontology)
         print("[BookingAgent] Agente iniciado")
     
     def process_booking_request(self, activity: Thing, person: Thing, 
@@ -86,33 +152,6 @@ class BookingAgent:
         
         return result
     
-    def _find_suitable_rooms(self, capacity: int, required_equipment: List) -> List[Thing]:
-        """
-        Encontra salas que atendem aos requisitos de capacidade e equipamento
-        """
-        suitable = []
-        
-        for room in self.onto.Room.instances():
-            # Verificar capacidade
-            if not hasattr(room, 'has_capacity') or room.has_capacity < capacity:
-                continue
-            
-            # Verificar equipamento
-            if required_equipment:
-                room_equipment = set(room.has_equipment) if hasattr(room, 'has_equipment') else set()
-                required_set = set(required_equipment)
-                
-                # Sala deve ter TODO o equipamento requerido
-                if not required_set.issubset(room_equipment):
-                    continue
-            
-            suitable.append(room)
-        
-        # Ordenar por capacidade (preferir menores que servem = otimizar)
-        suitable.sort(key=lambda r: r.has_capacity if hasattr(r, 'has_capacity') else 999)
-        
-        return suitable
-    
     def _find_available_room(self, rooms: List[Thing], start: int, 
                             end: int, day: str) -> Optional[Thing]:
         """
@@ -122,37 +161,6 @@ class BookingAgent:
             if self._is_room_available(room, start, end, day):
                 return room
         return None
-    
-    def _is_room_available(self, room: Thing, start: int, end: int, day: str) -> bool:
-        """
-        Verifica se uma sala esta disponivel no horario especificado
-        (sem conflitos com bookings confirmados)
-        """
-        # Buscar bookings CONFIRMADOS desta sala
-        confirmed_bookings = [b for b in self.onto.RoomBooking.instances()
-                             if hasattr(b, 'booking_status') and b.booking_status == "confirmed"
-                             and hasattr(b, 'allocated_room') and b.allocated_room == room]
-        
-        for booking in confirmed_bookings:
-            # Verificar se e o mesmo dia
-            if hasattr(booking, 'day_of_week') and booking.day_of_week != day:
-                continue
-            
-            # Verificar sobreposicao de horarios
-            if hasattr(booking, 'start_time') and hasattr(booking, 'end_time'):
-                if self._time_overlap(start, end, booking.start_time, booking.end_time):
-                    return False  # Ha conflito!
-        
-        return True  # Sem conflitos
-    
-    def _time_overlap(self, start1: int, end1: int, start2: int, end2: int) -> bool:
-        """
-        Verifica se dois intervalos de tempo se sobrepoem
-        
-        Exemplo: [14,16] e [15,17] sobrepoem-se
-                 [14,16] e [16,18] NAO sobrepoem (adjacentes)
-        """
-        return start1 < end2 and start2 < end1
     
     def _try_priority_substitution(self, activity: Thing, person: Thing, 
                                    suitable_rooms: List[Thing], start: int, 
@@ -186,7 +194,7 @@ class BookingAgent:
                 
                 # Cancelar as existentes
                 for existing in conflicting:
-                    self.cancel_booking(existing, "Substituida por reserva de maior prioridade")
+                    self._cancel_booking(existing, "Substituida por reserva de maior prioridade")
                 
                 # Criar a nova
                 booking = self._create_booking(activity, person, room, start, end, day, is_priority)
@@ -295,12 +303,9 @@ class BookingAgent:
         
         return booking
     
-    def cancel_booking(self, booking: Thing, reason: str = ""):
+    def _cancel_booking(self, booking: Thing, reason: str = ""):
         """
         Cancela uma reserva existente (uso interno do agente)
-        
-        NOTA: Este metodo e para uso INTERNO do agente (ex: substituicao por prioridade)
-        Para cancelamentos solicitados por usuarios, usar handle_booking_cancellation do Agente 2
         """
         booking.booking_status = "cancelled"
         print(f"        Cancelado: {booking.name}")
@@ -320,7 +325,7 @@ class BookingAgent:
         }
 
 
-class ConflictResolutionAgent:
+class ConflictResolutionAgent(BaseAgent):
     """
     Agente 2: Resolucao de Conflitos e Gestao de Emergencias (Pos-processamento)
     
@@ -335,7 +340,7 @@ class ConflictResolutionAgent:
     """
     
     def __init__(self, ontology):
-        self.onto = ontology
+        super().__init__(ontology)
         print("[ConflictResolutionAgent] Agente iniciado")
     
     def detect_all_conflicts(self) -> List[Tuple[Thing, Thing]]:
@@ -403,10 +408,6 @@ class ConflictResolutionAgent:
             print(f"\n  Total de conflitos encontrados: {len(conflicts)}")
         
         return conflicts
-    
-    def _time_overlap(self, start1: int, end1: int, start2: int, end2: int) -> bool:
-        """Mesma logica do Agente 1"""
-        return start1 < end2 and start2 < end1
     
     def resolve_detected_conflict(self, booking1: Thing, booking2: Thing) -> Thing:
         """
@@ -483,9 +484,9 @@ class ConflictResolutionAgent:
         elif is_teacher2 and not is_teacher1:
             return False
         
-        # REGRA 4: FIFO - assumimos que b1 e mais antiga (chegou primeiro na lista)
-        # Em caso real, poderiamos usar timestamps
-        return True  # b1 mantem em caso de empate
+        # REGRA 4: FIFO - manter a primeira booking por convencao
+        # (idealmente usariamos timestamps de criacao)
+        return True  # b1 (primeira) mantem-se
     
     def handle_room_unavailability(self, room: Thing, start: int, end: int, 
                                    day: str, reason: str = "Manutencao") -> dict:
@@ -613,45 +614,6 @@ class ConflictResolutionAgent:
         print(f"      Todas as salas alternativas estao ocupadas")
         return False
     
-    def _find_suitable_rooms(self, capacity: int, required_equipment: List) -> List[Thing]:
-        """
-        Encontra salas adequadas (mesma logica do Agente 1)
-        """
-        suitable = []
-        
-        for room in self.onto.Room.instances():
-            if not hasattr(room, 'has_capacity') or room.has_capacity < capacity:
-                continue
-            
-            if required_equipment:
-                room_equipment = set(room.has_equipment) if hasattr(room, 'has_equipment') else set()
-                required_set = set(required_equipment)
-                
-                if not required_set.issubset(room_equipment):
-                    continue
-            
-            suitable.append(room)
-        
-        suitable.sort(key=lambda r: r.has_capacity if hasattr(r, 'has_capacity') else 999)
-        return suitable
-    
-    def _is_room_available(self, room: Thing, start: int, end: int, day: str) -> bool:
-        """
-        Verifica disponibilidade (mesma logica do Agente 1)
-        """
-        confirmed_bookings = [b for b in self.onto.RoomBooking.instances()
-                             if hasattr(b, 'booking_status') and b.booking_status == "confirmed"
-                             and hasattr(b, 'allocated_room') and b.allocated_room == room]
-        
-        for booking in confirmed_bookings:
-            if hasattr(booking, 'day_of_week') and booking.day_of_week != day:
-                continue
-            
-            if hasattr(booking, 'start_time') and hasattr(booking, 'end_time'):
-                if self._time_overlap(start, end, booking.start_time, booking.end_time):
-                    return False
-        
-        return True
     
     def handle_booking_cancellation(self, booking: Thing, requester: Thing) -> bool:
         """
@@ -761,39 +723,36 @@ class ConflictResolutionAgent:
         
         return issues
 
-    def find_overbooked_rooms(self) -> dict:
+    def find_overbooked_rooms(self) -> List[Thing]:
         """
-        Identifica salas com excesso de reservas em determinados periodos
+        Retorna lista de salas que tem conflitos
         """
-        overbooked = {}
+        overbooked_rooms = set()
         
         for room in self.onto.Room.instances():
             bookings = [b for b in self.onto.RoomBooking.instances()
                     if hasattr(b, 'booking_status') and b.booking_status == "confirmed"
                     and hasattr(b, 'allocated_room') and b.allocated_room == room]
             
-            # Agrupar por dia
-            by_day = {}
-            for b in bookings:
-                if hasattr(b, 'day_of_week'):
-                    day = b.day_of_week
-                    if day not in by_day:
-                        by_day[day] = []
-                    by_day[day].append(b)
+            # Verificar se ha conflitos
+            has_conflict = False
+            for i, b1 in enumerate(bookings):
+                for b2 in bookings[i+1:]:
+                    if hasattr(b1, 'day_of_week') and hasattr(b2, 'day_of_week'):
+                        if b1.day_of_week == b2.day_of_week:
+                            if hasattr(b1, 'start_time') and hasattr(b1, 'end_time') and \
+                            hasattr(b2, 'start_time') and hasattr(b2, 'end_time'):
+                                if self._time_overlap(b1.start_time, b1.end_time,
+                                                    b2.start_time, b2.end_time):
+                                    has_conflict = True
+                                    break
+                if has_conflict:
+                    break
             
-            # Verificar conflitos em cada dia
-            for day, day_bookings in by_day.items():
-                for i, b1 in enumerate(day_bookings):
-                    for b2 in day_bookings[i+1:]:
-                        if hasattr(b1, 'start_time') and hasattr(b1, 'end_time') and \
-                        hasattr(b2, 'start_time') and hasattr(b2, 'end_time'):
-                            if self._time_overlap(b1.start_time, b1.end_time, 
-                                                b2.start_time, b2.end_time):
-                                if room.name not in overbooked:
-                                    overbooked[room.name] = []
-                                overbooked[room.name].append((b1, b2, day))
+            if has_conflict:
+                overbooked_rooms.add(room)
         
-        return overbooked
+        return list(overbooked_rooms)
 
     def get_conflict_statistics(self) -> dict:
         """
