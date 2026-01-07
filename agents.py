@@ -653,4 +653,159 @@ class ConflictResolutionAgent:
         
         return True
     
-    #def handle_booking_cancellation.
+    def handle_booking_cancellation(self, booking: Thing, requester: Thing) -> bool:
+        """
+        Processa o cancelamento de uma booking
+        
+        REGRAS:
+        - Apenas professores podem cancelar bookings de aulas e exames
+        - O professor deve ser o dono da booking (booked_by)
+        
+        Args:
+            booking: A booking a cancelar
+            requester: Quem esta a pedir o cancelamento (deve ser Teacher)
+        
+        Returns:
+            True se cancelou, False se nao tem permissao
+        """
+        
+        if not hasattr(booking, 'booking_status'):
+            return False
+        
+        # Se ja esta cancelado, nao fazer nada
+        if booking.booking_status == "cancelled":
+            print(f"[ConflictResolutionAgent] Booking ja estava cancelado: {booking.name}")
+            return False
+        
+        # VALIDACAO: Apenas professores podem cancelar
+        if not isinstance(requester, self.onto.Teacher):
+            print(f"[ConflictResolutionAgent] NEGADO: Apenas professores podem cancelar bookings")
+            print(f"  Requester: {requester.name} (Estudante)")
+            return False
+        
+        # VALIDACAO: Professor deve ser o dono da booking
+        if not hasattr(booking, 'booked_by') or booking.booked_by != requester:
+            print(f"[ConflictResolutionAgent] NEGADO: Professor nao e o dono da booking")
+            print(f"  Booking de: {booking.booked_by.name if hasattr(booking, 'booked_by') else 'desconhecido'}")
+            print(f"  Requester: {requester.name}")
+            return False
+        
+        # OK - professor pode cancelar sua propria booking
+        booking.booking_status = "cancelled"
+        print(f"[ConflictResolutionAgent] Booking cancelado por professor: {booking.name}")
+        return True
+    
+    def validate_system_consistency(self) -> dict:
+        """
+        Valida a consistencia geral do sistema
+    
+        Verifica:
+        - Conflitos temporais
+        - Bookings sem sala
+        - Bookings sem atividade
+        - Propriedades faltando
+        """
+    
+        print(f"\n{'='*70}")
+        print(f"[ConflictResolutionAgent] VALIDACAO DE CONSISTENCIA")
+        print(f"{'='*70}")
+    
+        issues = {
+            'conflicts': [],
+            'missing_room': [],
+            'missing_activity': [],
+            'missing_properties': []
+        }
+    
+        # 1. Detectar conflitos
+        conflicts = self.detect_all_conflicts()
+        issues['conflicts'] = conflicts
+        
+        # 2. Bookings sem sala
+        for b in self.onto.RoomBooking.instances():
+            if hasattr(b, 'booking_status') and b.booking_status == "confirmed":
+                if not hasattr(b, 'allocated_room'):
+                    issues['missing_room'].append(b)
+        
+        # 3. Bookings sem atividade
+        for b in self.onto.RoomBooking.instances():
+            if hasattr(b, 'booking_status') and b.booking_status == "confirmed":
+                if not hasattr(b, 'has_activity'):
+                    issues['missing_activity'].append(b)
+        
+        # 4. Propriedades faltando
+        for b in self.onto.RoomBooking.instances():
+            if hasattr(b, 'booking_status') and b.booking_status == "confirmed":
+                missing = []
+                if not hasattr(b, 'start_time'):
+                    missing.append('start_time')
+                if not hasattr(b, 'end_time'):
+                    missing.append('end_time')
+                if not hasattr(b, 'day_of_week'):
+                    missing.append('day_of_week')
+                
+                if missing:
+                    issues['missing_properties'].append((b, missing))
+        
+        # Resumo
+        print(f"\n  RESULTADO:")
+        print(f"    Conflitos temporais: {len(issues['conflicts'])}")
+        print(f"    Sem sala: {len(issues['missing_room'])}")
+        print(f"    Sem atividade: {len(issues['missing_activity'])}")
+        print(f"    Com propriedades faltando: {len(issues['missing_properties'])}")
+        
+        if all(len(v) == 0 for v in issues.values()):
+            print(f"\n  Sistema totalmente consistente!")
+        else:
+            print(f"\n  Inconsistencias detectadas!")
+        
+        return issues
+
+    def find_overbooked_rooms(self) -> dict:
+        """
+        Identifica salas com excesso de reservas em determinados periodos
+        """
+        overbooked = {}
+        
+        for room in self.onto.Room.instances():
+            bookings = [b for b in self.onto.RoomBooking.instances()
+                    if hasattr(b, 'booking_status') and b.booking_status == "confirmed"
+                    and hasattr(b, 'allocated_room') and b.allocated_room == room]
+            
+            # Agrupar por dia
+            by_day = {}
+            for b in bookings:
+                if hasattr(b, 'day_of_week'):
+                    day = b.day_of_week
+                    if day not in by_day:
+                        by_day[day] = []
+                    by_day[day].append(b)
+            
+            # Verificar conflitos em cada dia
+            for day, day_bookings in by_day.items():
+                for i, b1 in enumerate(day_bookings):
+                    for b2 in day_bookings[i+1:]:
+                        if hasattr(b1, 'start_time') and hasattr(b1, 'end_time') and \
+                        hasattr(b2, 'start_time') and hasattr(b2, 'end_time'):
+                            if self._time_overlap(b1.start_time, b1.end_time, 
+                                                b2.start_time, b2.end_time):
+                                if room.name not in overbooked:
+                                    overbooked[room.name] = []
+                                overbooked[room.name].append((b1, b2, day))
+        
+        return overbooked
+
+    def get_conflict_statistics(self) -> dict:
+        """
+        Retorna estatisticas sobre conflitos e problemas no sistema
+        """
+        all_bookings = list(self.onto.RoomBooking.instances())
+        confirmed = [b for b in all_bookings if hasattr(b, 'booking_status') and b.booking_status == "confirmed"]
+        conflicts = self.detect_all_conflicts()
+        
+        return {
+            'total_bookings': len(all_bookings),
+            'confirmed_bookings': len(confirmed),
+            'detected_conflicts': len(conflicts),
+            'overbooked_rooms': len(self.find_overbooked_rooms())
+        }
