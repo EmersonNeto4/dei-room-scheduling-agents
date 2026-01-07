@@ -150,22 +150,22 @@ with onto:
     
     lecture_crp_1 = onto.Lecture("lecture_crp_week1")
     lecture_crp_1.expected_attendees = 55  # PRECISA SALA GRANDE
-    lecture_crp_1.for_course = [course_crp]
+    lecture_crp_1.for_course = course_crp
     lecture_crp_1.requires_equipment = [projector_1]
     
     lecture_ia_1 = onto.Lecture("lecture_ia_week1")
     lecture_ia_1.expected_attendees = 25
-    lecture_ia_1.for_course = [course_ia]
+    lecture_ia_1.for_course = course_ia
     lecture_ia_1.requires_equipment = [projector_1]
     
     lecture_bd_1 = onto.Lecture("lecture_bd_week1")
     lecture_bd_1.expected_attendees = 20
-    lecture_bd_1.for_course = [course_bd]
+    lecture_bd_1.for_course = course_bd
     lecture_bd_1.requires_equipment = [projector_1]
     
     lecture_so_1 = onto.Lecture("lecture_so_week1")
     lecture_so_1.expected_attendees = 12
-    lecture_so_1.for_course = [course_so]
+    lecture_so_1.for_course = course_so
     lecture_so_1.requires_equipment = []
     
     # ========================================
@@ -173,12 +173,12 @@ with onto:
     # ========================================
     exam_crp_final = onto.Exam("exam_crp_final")
     exam_crp_final.expected_attendees = 55  # PRECISA SALA GRANDE
-    exam_crp_final.for_course = [course_crp]
+    exam_crp_final.for_course = course_crp
     exam_crp_final.requires_equipment = []
     
     exam_ia_final = onto.Exam("exam_ia_final")
     exam_ia_final.expected_attendees = 30
-    exam_ia_final.for_course = [course_ia]
+    exam_ia_final.for_course = course_ia
     exam_ia_final.requires_equipment = []
 
 print("[SETUP] Dados criados com sucesso!")
@@ -634,11 +634,11 @@ with onto:
     # Criar duas bookings conflitantes manualmente (bypass Agente 1)
     conflict_lecture_1 = onto.Lecture("conflict_lecture_test")
     conflict_lecture_1.expected_attendees = 20
-    conflict_lecture_1.for_course = [course_bd]
+    conflict_lecture_1.for_course = course_bd
     
     conflict_exam_1 = onto.Exam("conflict_exam_test")
     conflict_exam_1.expected_attendees = 25
-    conflict_exam_1.for_course = [course_ia]
+    conflict_exam_1.for_course = course_ia
     
     # Booking 1: Aula (menor prioridade)
     manual_booking_1 = onto.RoomBooking("manual_conflict_booking_1")
@@ -647,4 +647,4 @@ with onto:
     manual_booking_1.allocated_room = room_small_1
     manual_booking_1.start_time = 14
     manual_booking_1.end_time = 16
-    manual_booking_1.day_of
+    manual_booking_1.day_of_week = "Friday"
