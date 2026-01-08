@@ -1,6 +1,6 @@
 # test_system.py
 from datetime import datetime
-from owlready2 import sync_reasoner
+from owlready2 import sync_reasoner, destroy_entity
 from dei_ontology import onto
 from agents import BookingAgent, ConflictResolutionAgent
 
@@ -68,6 +68,29 @@ print("SISTEMA DE GESTAO DE SALAS - DEI")
 print("Teste Completo dos Agentes")
 print(f"Inicio: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
 print("="*70)
+
+print("\n[SETUP] Limpando dados anteriores da ontologia...")
+
+# Limpar instancias anteriores
+for booking in list(onto.RoomBooking.instances()):
+    destroy_entity(booking)
+
+for activity in list(onto.Activity.instances()):
+    destroy_entity(activity)
+
+for course in list(onto.Course.instances()):
+    destroy_entity(course)
+
+for person in list(onto.Person.instances()):
+    destroy_entity(person)
+
+for equipment in list(onto.Equipment.instances()):
+    destroy_entity(equipment)
+
+for room in list(onto.Room.instances()):
+    destroy_entity(room)
+
+print("[SETUP] Limpeza concluida!")
 
 print("\n[SETUP] Criando dados de teste na ontologia...")
 
