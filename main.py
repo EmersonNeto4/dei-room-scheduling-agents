@@ -55,20 +55,24 @@ def setup_environment():
         room_large.has_equipment = [projector, pc, whiteboard]
         
         # Professores
-        prof_pedro = onto.Teacher("prof_pedro")
-        prof_ricardo = onto.Teacher("prof_ricardo")
-        prof_ana = onto.Teacher("prof_ana")
-        
+        prof_pedro = onto.Teacher("Pedro")
+        prof_ricardo = onto.Teacher("Ricardo")
+        prof_ana = onto.Teacher("Ana")
+        prof_dinis = onto.Teacher("Dinis")
+        prof_vasco = onto.Teacher("Vasco")
         # Cursos
         course_crp = onto.Course("CRP")
-        course_crp.taught_by = [prof_pedro]
+        course_crp.taught_by = [prof_pedro, prof_ricardo]
         
         course_ia = onto.Course("IA")
         course_ia.taught_by = [prof_ricardo]
         
         course_bd = onto.Course("BD")
-        course_bd.taught_by = [prof_ana]
-    
+        course_bd.taught_by = [prof_ana, prof_dinis]
+        
+        course_srsa = onto.Course("SRSA")
+        course_srsa.taught_by = [prof_dinis, prof_vasco]
+
     sync_reasoner(onto, infer_property_values=True, debug=False)
     print("[SETUP] Ambiente criado com sucesso!")
 
@@ -159,10 +163,10 @@ def create_booking_interactive(booking_agent):
                    if hasattr(c, 'taught_by') and professor in c.taught_by]
     
     if not prof_courses:
-        print(f"\nErro: Professor {professor.name} nao tem cursos atribuidos")
+        print(f"\nErro: Professor {professor.name} não tem cadeiras atribuidos")
         return
     
-    print(f"\nOs seus cursos:")
+    print(f"\nAs suas cadeiras:")
     for i, course in enumerate(prof_courses, 1):
         print(f"{i}. {course.name}")
     
@@ -247,10 +251,7 @@ def create_booking_interactive(booking_agent):
         print("Horario invalido")
         return
     
-    # PASSO 7: Prioridade
-    priority = input("\nMarcar como prioridade explicita? (s/n): ").lower() == 's'
-    
-    # PASSO 8: Criar reserva
+    # PASSO 7: Criar reserva
     print("\n[BOOKING] Processando pedido...")
     sync_reasoner(onto, infer_property_values=True, debug=False)
     
@@ -259,8 +260,7 @@ def create_booking_interactive(booking_agent):
         person=professor,
         start=start,
         end=end,
-        day=day,
-        is_priority=priority
+        day=day
     )
     
     sync_reasoner(onto, infer_property_values=True, debug=False)
