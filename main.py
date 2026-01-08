@@ -37,27 +37,27 @@ def setup_environment():
     
     with onto:
         # Equipamento
-        projector = onto.Projector("Projector 1")
-        pc = onto.PC("PC 1")
-        whiteboard = onto.Whiteboard("Whiteboard 1")
+        projector = onto.Projector("projector_main")
+        pc = onto.PC("pc_main")
+        whiteboard = onto.Whiteboard("whiteboard_main")
         
         # Salas
-        room_small = onto.Room("C6.3")
+        room_small = onto.Room("room_small")
         room_small.has_capacity = 20
         room_small.has_equipment = [whiteboard]
         
-        room_medium = onto.Room("E4.5")
+        room_medium = onto.Room("room_medium")
         room_medium.has_capacity = 40
         room_medium.has_equipment = [projector, whiteboard]
         
-        room_large = onto.Room("C5.2")
+        room_large = onto.Room("room_large")
         room_large.has_capacity = 80
         room_large.has_equipment = [projector, pc, whiteboard]
         
         # Professores
-        prof_pedro = onto.Teacher("Prof Pedro")
-        prof_ricardo = onto.Teacher("Prof Ricardo")
-        prof_ana = onto.Teacher("Prof Ana")
+        prof_pedro = onto.Teacher("prof_pedro")
+        prof_ricardo = onto.Teacher("prof_ricardo")
+        prof_ana = onto.Teacher("prof_ana")
         
         # Cursos
         course_crp = onto.Course("CRP")
@@ -68,32 +68,9 @@ def setup_environment():
         
         course_bd = onto.Course("BD")
         course_bd.taught_by = [prof_ana]
-        
-        # Atividades
-        lecture_crp = onto.Lecture("Aula CRP")
-        lecture_crp.expected_attendees = 50
-        lecture_crp.for_course = course_crp
-        lecture_crp.requires_equipment = [projector]
-        
-        lecture_ia = onto.Lecture("Aula IA")
-        lecture_ia.expected_attendees = 30
-        lecture_ia.for_course = course_ia
-        lecture_ia.requires_equipment = [projector]
-        
-        exam_bd = onto.Exam("Exame BD")
-        exam_bd.expected_attendees = 35
-        exam_bd.for_course = course_bd
-        exam_bd.requires_equipment = []
     
-    print("[SETUP] Ambiente criado com sucesso!")
-    return room_small, room_medium, room_large, prof_pedro, prof_ricardo, prof_ana, lecture_crp, lecture_ia, exam_bd
-
-
-def sync_and_classify(context=""):
-    """Sincroniza o reasoner e classifica instancias"""
-    print(f"\n[REASONER] Sincronizando {context}...")
     sync_reasoner(onto, infer_property_values=True, debug=False)
-    print(f"[REASONER] Sincronizacao concluida")
+    print("[SETUP] Ambiente criado com sucesso!")
 
 
 def print_statistics():
@@ -108,7 +85,6 @@ def print_statistics():
     print(f"  Salas: {len(list(onto.Room.instances()))}")
     print(f"  Professores: {len(list(onto.Teacher.instances()))}")
     print(f"  Cursos: {len(list(onto.Course.instances()))}")
-    print(f"  Atividades: {len(list(onto.Activity.instances()))}")
     print(f"\n  Bookings:")
     print(f"    - Total: {len(all_bookings)}")
     print(f"    - Confirmadas: {len(confirmed)}")
@@ -124,12 +100,10 @@ def display_menu():
     print("1. Criar nova reserva")
     print("2. Cancelar reserva")
     print("3. Listar reservas confirmadas")
-    print("4. Detectar conflitos")
-    print("5. Marcar sala como indisponivel")
-    print("6. Validar consistencia do sistema")
-    print("7. Ver estatisticas")
-    print("8. Sincronizar reasoner")
-    print("9. Sair")
+    print("4. Marcar sala como indisponivel")
+    print("5. Validar consistencia do sistema")
+    print("6. Ver estatisticas")
+    print("7. Sair")
     print("="*70)
 
 
@@ -165,54 +139,136 @@ def create_booking_interactive(booking_agent):
     print("NOVA RESERVA")
     print("="*70)
     
-    # Listar atividades disponiveis
-    activities = list(onto.Activity.instances())
-    print("\nAtividades disponiveis:")
-    for i, act in enumerate(activities, 1):
-        act_type = 'EXAME' if isinstance(act, onto.Exam) else 'AULA'
-        print(f"{i}. {act.name} ({act_type})")
-    
-    try:
-        act_choice = int(input("\nEscolha a atividade (numero): ")) - 1
-        activity = activities[act_choice]
-    except (ValueError, IndexError):
-        print("Escolha invalida")
-        return
-    
-    # Listar professores
+    # PASSO 1: Identificacao do professor
     teachers = list(onto.Teacher.instances())
     print("\nProfessores disponiveis:")
     for i, prof in enumerate(teachers, 1):
         print(f"{i}. {prof.name}")
     
     try:
-        prof_choice = int(input("\nEscolha o professor (numero): ")) - 1
+        prof_choice = int(input("\nIdentifique-se (numero): ")) - 1
         professor = teachers[prof_choice]
     except (ValueError, IndexError):
         print("Escolha invalida")
         return
     
-    # Horario
-    day = input("\nDia da semana (Monday/Tuesday/Wednesday/Thursday/Friday): ")
+    print(f"\nBem-vindo, Professor {professor.name}!")
+    
+    # PASSO 2: Encontrar cursos do professor
+    prof_courses = [c for c in onto.Course.instances() 
+                   if hasattr(c, 'taught_by') and professor in c.taught_by]
+    
+    if not prof_courses:
+        print(f"\nErro: Professor {professor.name} nao tem cursos atribuidos")
+        return
+    
+    print(f"\nOs seus cursos:")
+    for i, course in enumerate(prof_courses, 1):
+        print(f"{i}. {course.name}")
+    
+    try:
+        course_choice = int(input("\nEscolha o curso (numero): ")) - 1
+        course = prof_courses[course_choice]
+    except (ValueError, IndexError):
+        print("Escolha invalida")
+        return
+    
+    # PASSO 3: Escolher tipo de atividade (Aula ou Exame)
+    print("\nTipo de atividade:")
+    print("1. Aula")
+    print("2. Exame")
+    
+    try:
+        activity_type = int(input("\nEscolha o tipo (numero): "))
+    except ValueError:
+        print("Escolha invalida")
+        return
+    
+    # PASSO 4: Criar atividade dinamicamente
+    activity_name = input("\nNome da atividade: ")
+    
+    with onto:
+        if activity_type == 1:
+            activity = onto.Lecture(f"lecture_{activity_name.replace(' ', '_')}")
+        elif activity_type == 2:
+            activity = onto.Exam(f"exam_{activity_name.replace(' ', '_')}")
+        else:
+            print("Tipo invalido")
+            return
+        
+        activity.for_course = course
+    
+    # PASSO 5: Requisitos da atividade
+    print("\n--- REQUISITOS DA ATIVIDADE ---")
+    
+    try:
+        capacity = int(input("Numero de participantes esperados: "))
+        activity.expected_attendees = capacity
+    except ValueError:
+        print("Numero invalido")
+        return
+    
+    # Equipamento disponivel
+    all_equipment = list(onto.Equipment.instances())
+    if all_equipment:
+        print("\nEquipamento disponivel:")
+        for i, eq in enumerate(all_equipment, 1):
+            eq_type = type(eq).__name__
+            print(f"{i}. {eq.name} ({eq_type})")
+        
+        equipment_input = input("\nEquipamento necessario (numeros separados por virgula, ou Enter para nenhum): ")
+        
+        if equipment_input.strip():
+            try:
+                equipment_indices = [int(x.strip()) - 1 for x in equipment_input.split(',')]
+                required_equipment = [all_equipment[i] for i in equipment_indices if 0 <= i < len(all_equipment)]
+                activity.requires_equipment = required_equipment
+            except (ValueError, IndexError):
+                print("Equipamento invalido, nenhum equipamento sera requerido")
+                activity.requires_equipment = []
+        else:
+            activity.requires_equipment = []
+    else:
+        activity.requires_equipment = []
+    
+    # PASSO 6: Horario
+    print("\n--- HORARIO ---")
+    print("Dias disponiveis: Monday, Tuesday, Wednesday, Thursday, Friday")
+    day = input("Dia da semana: ")
+    
     try:
         start = int(input("Hora de inicio (8-20): "))
         end = int(input("Hora de fim (9-21): "))
+        
+        if not (8 <= start <= 20 and 9 <= end <= 21 and start < end):
+            print("Horario invalido")
+            return
     except ValueError:
         print("Horario invalido")
         return
     
-    # Criar reserva
+    # PASSO 7: Prioridade
+    priority = input("\nMarcar como prioridade explicita? (s/n): ").lower() == 's'
+    
+    # PASSO 8: Criar reserva
     print("\n[BOOKING] Processando pedido...")
+    sync_reasoner(onto, infer_property_values=True, debug=False)
+    
     booking = booking_agent.process_booking_request(
         activity=activity,
         person=professor,
         start=start,
         end=end,
-        day=day
+        day=day,
+        is_priority=priority
     )
+    
+    sync_reasoner(onto, infer_property_values=True, debug=False)
     
     if booking:
         print(f"\nSUCESSO: Reserva {booking.name} criada!")
+        print(f"  Sala alocada: {booking.allocated_room.name}")
+        print(f"  Capacidade: {booking.allocated_room.has_capacity if hasattr(booking.allocated_room, 'has_capacity') else '?'}")
     else:
         print("\nERRO: Nao foi possivel criar a reserva")
 
@@ -233,7 +289,8 @@ def cancel_booking_interactive(conflict_agent):
     for i, b in enumerate(confirmed, 1):
         activity = b.has_activity.name if hasattr(b, 'has_activity') else '?'
         person = b.booked_by.name if hasattr(b, 'booked_by') else '?'
-        print(f"{i}. {b.name} - {activity} (Prof: {person})")
+        time_info = f"{b.day_of_week} {b.start_time}:00-{b.end_time}:00" if hasattr(b, 'start_time') else '?'
+        print(f"{i}. {b.name} - {activity} (Prof: {person}, {time_info})")
     
     try:
         booking_choice = int(input("\nEscolha a reserva (numero): ")) - 1
@@ -242,20 +299,22 @@ def cancel_booking_interactive(conflict_agent):
         print("Escolha invalida")
         return
     
-    # Listar professores
+    # Identificacao do professor
     teachers = list(onto.Teacher.instances())
     print("\nQuem esta a cancelar?")
     for i, prof in enumerate(teachers, 1):
         print(f"{i}. {prof.name}")
     
     try:
-        prof_choice = int(input("\nEscolha o professor (numero): ")) - 1
+        prof_choice = int(input("\nIdentifique-se (numero): ")) - 1
         requester = teachers[prof_choice]
     except (ValueError, IndexError):
         print("Escolha invalida")
         return
     
     success = conflict_agent.handle_booking_cancellation(booking, requester)
+    
+    sync_reasoner(onto, infer_property_values=True, debug=False)
     
     if success:
         print(f"\nSUCESSO: Reserva {booking.name} cancelada!")
@@ -282,7 +341,9 @@ def mark_room_unavailable_interactive(conflict_agent):
         print("Escolha invalida")
         return
     
-    day = input("\nDia da semana (Monday/Tuesday/Wednesday/Thursday/Friday): ")
+    print("\nDias disponiveis: Monday, Tuesday, Wednesday, Thursday, Friday")
+    day = input("Dia da semana: ")
+    
     try:
         start = int(input("Hora de inicio (0-23): "))
         end = int(input("Hora de fim (1-24): "))
@@ -294,6 +355,8 @@ def mark_room_unavailable_interactive(conflict_agent):
     
     print("\n[CONFLICT] Processando indisponibilidade...")
     stats = conflict_agent.handle_room_unavailability(room, start, end, day, reason)
+    
+    sync_reasoner(onto, infer_property_values=True, debug=False)
     
     print(f"\nRESULTADO:")
     print(f"  Afetadas: {stats['affected']}")
@@ -311,7 +374,6 @@ def run_system():
     # Setup inicial
     clear_ontology()
     setup_environment()
-    sync_and_classify("inicial")
     
     # Inicializar agentes
     print("\n[INIT] Inicializando agentes...")
@@ -333,18 +395,13 @@ def run_system():
             elif choice == '3':
                 list_bookings()
             elif choice == '4':
-                conflicts = conflict_agent.detect_all_conflicts()
-                if not conflicts:
-                    print("\nNenhum conflito detectado")
-            elif choice == '5':
                 mark_room_unavailable_interactive(conflict_agent)
-            elif choice == '6':
+            elif choice == '5':
                 conflict_agent.validate_system_consistency()
-            elif choice == '7':
+                sync_reasoner(onto, infer_property_values=True, debug=False)
+            elif choice == '6':
                 print_statistics()
-            elif choice == '8':
-                sync_and_classify("manual")
-            elif choice == '9':
+            elif choice == '7':
                 print("\nEncerrando sistema...")
                 break
             else:
@@ -355,6 +412,8 @@ def run_system():
             break
         except Exception as e:
             print(f"\nErro: {e}")
+            import traceback
+            traceback.print_exc()
     
     print(f"\nFim: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print("="*70)
