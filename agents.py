@@ -234,8 +234,7 @@ class BookingAgent(BaseAgent):
         
         Regras de Prioridade (maior -> menor):
         1. Exam > Lecture
-        2. Teacher > Student
-        3. FIFO (mais antiga ganha) - mas aqui a existente sempre ganha em empate
+        2. FIFO (mais antiga ganha) - mas aqui a existente sempre ganha em empate
         
         Returns:
             True se nova tem MAIOR prioridade
