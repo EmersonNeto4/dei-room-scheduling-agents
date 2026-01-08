@@ -271,21 +271,6 @@ class BookingAgent(BaseAgent):
         # REGRA 3 (era 4): FIFO
         print(f"        -> Mesma prioridade: existente mantem (FIFO)")
         return False
-        
-        # REGRA 3: Teacher vs Student
-        new_is_teacher = isinstance(new_person, self.onto.Teacher)
-        existing_is_teacher = isinstance(existing_person, self.onto.Teacher) if existing_person else False
-        
-        if new_is_teacher and not existing_is_teacher:
-            print(f"        -> Professor tem prioridade sobre estudante")
-            return True
-        elif existing_is_teacher and not new_is_teacher:
-            print(f"        -> Professor existente mantem prioridade")
-            return False
-        
-        # REGRA 4: FIFO - em empate, a existente ganha (chegou primeiro)
-        print(f"        -> Mesma prioridade: existente mantem (FIFO)")
-        return False
     
     def _create_booking(self, activity: Thing, person: Thing, room: Thing,
                        start: int, end: int, day: str) -> Thing:
