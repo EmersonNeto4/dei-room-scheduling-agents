@@ -165,5 +165,3 @@ with onto:
     # FOL: TeacherBooking(b) ↔ RoomBooking(b) ∧ ∃p (booked_by(b, p) ∧ Teacher(p))
     class TeacherBooking(RoomBooking):
         equivalent_to = [RoomBooking & booked_by.some(Teacher)]
-
-# awdawd
