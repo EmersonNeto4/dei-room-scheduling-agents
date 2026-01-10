@@ -1,65 +1,117 @@
 (define (domain room_management_domain)
-     (:requirements :negative-preconditions)
-(:predicates (ROOM ?r) (ROOM_BOOKING ?b) (ACTIVITY ?a)  (COURSE ?c) (EQUIPMENT ?eq)(TIMESLOT ?t)(EXAM ?a) 
+    (:requirements :strips :typing :negative-preconditions)
     
-    ;; Room relations
-    (room_large ?r) (room_medium ?r) (room_small ?r) (room_has_equipment ?r ?eq)
+    (:types
+        ROOM ROOM_BOOKING ACTIVITY COURSE EQUIPMENT TIMESLOT
+    )
     
-    ;; Activity relations
-    (activity_large ?a) (activity_medium ?a) (activity_small ?a) (activity_requires_equipment ?a ?eq)(activity_for_course ?a ?c)
-    
-    ;; State relations
-    (activity_scheduled ?a) (room_occupied_at ?r ?t) (course_has_activity_at ?c ?t)
+    (:predicates 
+        ;; Room relations
+        (room_large ?r - ROOM) 
+        (room_medium ?r - ROOM) 
+        (room_small ?r - ROOM) 
+        (room_has_equipment ?r - ROOM ?eq - EQUIPMENT)
+        
+        ;; Activity relations
+        (activity_large ?a - ACTIVITY) 
+        (activity_medium ?a - ACTIVITY) 
+        (activity_small ?a - ACTIVITY) 
+        (activity_requires_equipment ?a - ACTIVITY ?eq - EQUIPMENT)
+        (activity_for_course ?a - ACTIVITY ?c - COURSE)
+        
+        ;; State relations
+        (activity_scheduled ?a - ACTIVITY) 
+        (room_occupied_at ?r - ROOM ?t - TIMESLOT) 
+        (course_has_activity_at ?c - COURSE ?t - TIMESLOT)
 
-    ;; Booking relations
-    (booking_for_activity ?b ?a)(booking_at_room ?b ?r)(booking_at_time ?b ?t)(booking_confirmed ?b)
-)
+        ;; Booking relations
+        (booking_for_activity ?b - ROOM_BOOKING ?a - ACTIVITY)
+        (booking_at_room ?b - ROOM_BOOKING ?r - ROOM)
+        (booking_at_time ?b - ROOM_BOOKING ?t - TIMESLOT)
+        (booking_confirmed ?b - ROOM_BOOKING)
+    )
 
-;; Agendar exame pequeno
-(:action schedule_small_exam
-    :parameters (?a ?b ?r ?c ?t)
-    :precondition (and (ACTIVITY ?a) (EXAM ?a) (ROOM_BOOKING ?b) (ROOM ?r) (COURSE ?c)(TIMESLOT ?t) ;; Definir os parametros
-        (activity_small ?a) (room_small ?r) (activity_for_course ?a ?c) ;; Verificar se a atividade e pequena e a sala e pequena
-        (not (activity_scheduled ?a)) (not (room_occupied_at ?r ?t)) (not (course_has_activity_at ?c ?t)) ;; Verificar se a sala e o curso estao livres naquele horario
+    (:action schedule_small_exam
+        :parameters (?a - ACTIVITY ?b - ROOM_BOOKING ?r - ROOM ?c - COURSE ?t - TIMESLOT)
+        :precondition (and
+            (activity_small ?a) 
+            (room_small ?r) 
+            (activity_for_course ?a ?c)
+            (not (activity_scheduled ?a)) 
+            (not (room_occupied_at ?r ?t)) 
+            (not (course_has_activity_at ?c ?t))
+        )
+        :effect (and 
+            (activity_scheduled ?a) 
+            (booking_for_activity ?b ?a) 
+            (booking_at_room ?b ?r) 
+            (booking_at_time ?b ?t) 
+            (booking_confirmed ?b) 
+            (room_occupied_at ?r ?t) 
+            (course_has_activity_at ?c ?t)
+        )
     )
-    :effect (and (activity_scheduled ?a) (booking_for_activity ?b ?a) (booking_at_room ?b ?r) 
-        (booking_at_time ?b ?t) (booking_confirmed ?b) (room_occupied_at ?r ?t) (course_has_activity_at ?c ?t) ;; Marcar a atividade como agendada, reservar a sala e o horario
-    )
-)
 
-;; Agendar exame médio
-(:action schedule_medium_exam
-    :parameters (?a ?b ?r ?c ?t)
-    :precondition (and (ACTIVITY ?a) (EXAM ?a) (ROOM_BOOKING ?b) (ROOM ?r) (COURSE ?c)(TIMESLOT ?t) ;; Definir os parametros
-        (activity_medium ?a) (room_medium ?r) (activity_for_course ?a ?c) ;; Verificar se a atividade e media e a sala e media
-        (not (activity_scheduled ?a)) (not (room_occupied_at ?r ?t)) (not (course_has_activity_at ?c ?t)) ;; Verificar se a sala e o curso estao livres naquele horario
+    (:action schedule_medium_exam
+        :parameters (?a - ACTIVITY ?b - ROOM_BOOKING ?r - ROOM ?c - COURSE ?t - TIMESLOT)
+        :precondition (and
+            (activity_medium ?a) 
+            (room_medium ?r) 
+            (activity_for_course ?a ?c)
+            (not (activity_scheduled ?a)) 
+            (not (room_occupied_at ?r ?t)) 
+            (not (course_has_activity_at ?c ?t))
+        )
+        :effect (and 
+            (activity_scheduled ?a) 
+            (booking_for_activity ?b ?a) 
+            (booking_at_room ?b ?r)
+            (booking_at_time ?b ?t) 
+            (booking_confirmed ?b) 
+            (room_occupied_at ?r ?t) 
+            (course_has_activity_at ?c ?t)
+        )
     )
-    :effect (and (activity_scheduled ?a) (booking_for_activity ?b ?a) (booking_at_room ?b ?r) ;; Marcar a atividade como agendada, reservar a sala e o horario
-        (booking_at_time ?b ?t) (booking_confirmed ?b) (room_occupied_at ?r ?t) (course_has_activity_at ?c ?t)
-    )
-)
 
-;; Agendar exame grande
-(:action schedule_large_exam
-    :parameters (?a ?b ?r ?c ?t)
-    :precondition (and (ACTIVITY ?a) (EXAM ?a) (ROOM_BOOKING ?b) (ROOM ?r) (COURSE ?c)(TIMESLOT ?t) ;; Definir os parametros
-        (activity_large ?a) (room_large ?r) (activity_for_course ?a ?c) ;; Verificar se a atividade e grande e a sala e grande
-        (not (activity_scheduled ?a)) (not (room_occupied_at ?r ?t)) (not (course_has_activity_at ?c ?t)) ;; Verificar se a sala e o curso estao livres naquele horario
+    (:action schedule_large_exam
+        :parameters (?a - ACTIVITY ?b - ROOM_BOOKING ?r - ROOM ?c - COURSE ?t - TIMESLOT)
+        :precondition (and
+            (activity_large ?a) 
+            (room_large ?r) 
+            (activity_for_course ?a ?c)
+            (not (activity_scheduled ?a)) 
+            (not (room_occupied_at ?r ?t)) 
+            (not (course_has_activity_at ?c ?t))
+        )
+        :effect (and 
+            (activity_scheduled ?a) 
+            (booking_for_activity ?b ?a) 
+            (booking_at_room ?b ?r)
+            (booking_at_time ?b ?t) 
+            (booking_confirmed ?b) 
+            (room_occupied_at ?r ?t) 
+            (course_has_activity_at ?c ?t)
+        )
     )
-    :effect (and (activity_scheduled ?a) (booking_for_activity ?b ?a) (booking_at_room ?b ?r) ;; Marcar a atividade como agendada, reservar a sala e o horario
-        (booking_at_time ?b ?t) (booking_confirmed ?b) (room_occupied_at ?r ?t) (course_has_activity_at ?c ?t)
-    )
-)
 
-;; Agendar exame com equipamento específico
-(:action schedule_exam_with_equipment
-    :parameters (?a ?b ?r ?c ?eq ?t)
-    :precondition (and (ACTIVITY ?a) (EXAM ?a) (ROOM_BOOKING ?b) (ROOM ?r) (COURSE ?c) (EQUIPMENT ?eq)(TIMESLOT ?t) ;; Definir os parametros
-        (activity_requires_equipment ?a ?eq) (room_has_equipment ?r ?eq) (activity_for_course ?a ?c) ;; Verificar se a atividade requer o equipamento e a sala tem o equipamento
-        (not (activity_scheduled ?a)) (not (room_occupied_at ?r ?t)) (not (course_has_activity_at ?c ?t)) ;; Verificar se a sala e o curso estao livres naquele horario
+    (:action schedule_exam_with_equipment
+        :parameters (?a - ACTIVITY ?b - ROOM_BOOKING ?r - ROOM ?c - COURSE ?eq - EQUIPMENT ?t - TIMESLOT)
+        :precondition (and
+            (activity_requires_equipment ?a ?eq) 
+            (room_has_equipment ?r ?eq) 
+            (activity_for_course ?a ?c)
+            (not (activity_scheduled ?a)) 
+            (not (room_occupied_at ?r ?t)) 
+            (not (course_has_activity_at ?c ?t))
+        )
+        :effect (and 
+            (activity_scheduled ?a) 
+            (booking_for_activity ?b ?a) 
+            (booking_at_room ?b ?r)
+            (booking_at_time ?b ?t) 
+            (booking_confirmed ?b) 
+            (room_occupied_at ?r ?t) 
+            (course_has_activity_at ?c ?t)
+        )
     )
-    :effect (and (activity_scheduled ?a) (booking_for_activity ?b ?a) (booking_at_room ?b ?r) ;; Marcar a atividade como agendada, reservar a sala e o horario
-        (booking_at_time ?b ?t) (booking_confirmed ?b) (room_occupied_at ?r ?t) (course_has_activity_at ?c ?t)
-    )
-)
 )
