@@ -433,8 +433,8 @@ class ConflictResolutionAgent(BaseAgent):
         
         Mesmas regras do Agente 1:
         1. Exam > Lecture
-        2. Teacher > Student
-        3. FIFO (mais antiga)
+        2. Teacher
+        3. FIFO
         """
         
         # Extrair informacoes
