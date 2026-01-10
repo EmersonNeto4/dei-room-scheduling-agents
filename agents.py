@@ -256,7 +256,7 @@ class BookingAgent(BaseAgent):
             print(f"        -> EXAM existente mantem prioridade")
             return False
         
-        # REGRA 2: Teacher vs Student
+        # REGRA 2: Teacher
         new_is_teacher = isinstance(new_person, self.onto.Teacher)
         existing_is_teacher = isinstance(existing_person, self.onto.Teacher) if existing_person else False
         
@@ -267,7 +267,7 @@ class BookingAgent(BaseAgent):
             print(f"        -> Professor existente mantem prioridade")
             return False
         
-        # REGRA 3 (era 4): FIFO
+        # REGRA 3: FIFO
         print(f"        -> Mesma prioridade: existente mantem (FIFO)")
         return False
     
@@ -453,7 +453,7 @@ class ConflictResolutionAgent(BaseAgent):
         elif is_exam2 and not is_exam1:
             return False
         
-        # REGRA 2 (era 3): Teacher vs Student
+        # REGRA 2: Teacher
         is_teacher1 = isinstance(person1, self.onto.Teacher) if person1 else False
         is_teacher2 = isinstance(person2, self.onto.Teacher) if person2 else False
         
@@ -462,7 +462,7 @@ class ConflictResolutionAgent(BaseAgent):
         elif is_teacher2 and not is_teacher1:
             return False
         
-        # REGRA 3 (era 4): FIFO
+        # REGRA 3: FIFO
         return True
     
     def handle_room_unavailability(self, room: Thing, start: int, end: int, 
