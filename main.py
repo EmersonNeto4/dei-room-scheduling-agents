@@ -60,7 +60,7 @@ def setup_environment():
         prof_ana = onto.Teacher("Ana")
         prof_dinis = onto.Teacher("Dinis")
         prof_vasco = onto.Teacher("Vasco")
-        # Cursos
+        # Cadeiras
         course_crp = onto.Course("CRP")
         course_crp.taught_by = [prof_pedro, prof_ricardo]
         

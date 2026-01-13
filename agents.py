@@ -166,8 +166,6 @@ class BookingAgent(BaseAgent):
                                    end: int, day: str) -> Optional[Thing]:
         """
         Tenta alocar substituindo uma reserva de MENOR prioridade
-        
-        Este e o comportamento chave do Agente 1!
         """
         
         # Para cada sala adequada, verificar se ha bookings de menor prioridade
@@ -243,7 +241,6 @@ class BookingAgent(BaseAgent):
         
         existing_activity = existing_booking.has_activity if hasattr(existing_booking, 'has_activity') else None
         existing_person = existing_booking.booked_by if hasattr(existing_booking, 'booked_by') else None
-        # REMOVER: existing_is_priority = ...
         
         # REGRA 1: Exam vs Lecture
         new_is_exam = isinstance(new_activity, self.onto.Exam)
@@ -642,7 +639,7 @@ class ConflictResolutionAgent(BaseAgent):
         - Conflitos temporais
         - Bookings sem sala
         - Bookings sem atividade
-        - Propriedades faltando
+        - Propriedades em falta
         """
     
         print(f"\n{'='*70}")
@@ -672,7 +669,7 @@ class ConflictResolutionAgent(BaseAgent):
                 if not hasattr(b, 'has_activity'):
                     issues['missing_activity'].append(b)
         
-        # 4. Propriedades faltando
+        # 4. Propriedades em falta
         for b in self.onto.RoomBooking.instances():
             if hasattr(b, 'booking_status') and b.booking_status == "confirmed":
                 missing = []
@@ -691,7 +688,7 @@ class ConflictResolutionAgent(BaseAgent):
         print(f"    Conflitos temporais: {len(issues['conflicts'])}")
         print(f"    Sem sala: {len(issues['missing_room'])}")
         print(f"    Sem atividade: {len(issues['missing_activity'])}")
-        print(f"    Com propriedades faltando: {len(issues['missing_properties'])}")
+        print(f"    Com propriedades em falta: {len(issues['missing_properties'])}")
         
         if all(len(v) == 0 for v in issues.values()):
             print(f"\n  Sistema totalmente consistente!")
